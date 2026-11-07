@@ -41,6 +41,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Discord({
       clientId: process.env.DISCORD_CLIENT_ID,
       clientSecret: process.env.DISCORD_CLIENT_SECRET,
+      // Discord schickt im Callback den Parameter iss=https://discord.com
+      // (RFC 9207). Auth.js vergleicht sonst gegen den Platzhalter
+      // https://authjs.dev und bricht mit "unexpected iss" ab.
+      issuer: 'https://discord.com',
       authorization: { params: { scope: 'identify guilds' } },
     }),
   ],
