@@ -9,6 +9,17 @@ Wie man aktualisiert, steht in [docs/aktualisieren.md](docs/aktualisieren.md).
 
 ### Hinzugefügt
 
+- **Konzept-Team** als mitgeliefertes Plugin: `/konzept neu` startet einen Auftrag bei einem
+  Konzept-Team aus KI-Agenten. Der Bot zeigt zuerst den **Plan** mit Knöpfen (bestätigen, neu planen,
+  abbrechen), meldet den Fortschritt und postet zum Schluss Kurzfassung, Quellen und das vollständige
+  Ergebnis als Datei. Dazu `/konzept liste`, `/konzept zeigen` (mit Vorschlagsliste) und `/konzept status`
+  sowie Fertig-Meldungen in einem Kanal. Zugriff über eine Rolle je Server, Sperrzeit, ein Lauf zur Zeit.
+  Braucht den eigenen Dienst „Konzept-Team" und zwei Werte in der `.env`
+  (`KONZEPT_TEAM_URL`, `KONZEPT_TEAM_TOKEN`). Beschrieben in
+  [docs/konzept-team-plugin.md](docs/konzept-team-plugin.md).
+- **Plugins können eigene Slash-Befehle mitbringen** (`ctx.extraCommands`). Der Kern meldet sie
+  zusammen mit seinen Befehlen an; doppelte Namen werden übersprungen. Das Bot-Image muss dafür einmal
+  neu gebaut werden.
 - **Twitch-Livemeldung** als mitgeliefertes Plugin: Der Bot meldet im Discord,
   wenn ein beobachteter Kanal live geht — mit Streamtitel, Spiel, Zuschauerzahl
   und Vorschaubild, wahlweise mit Rollen-Erwähnung.

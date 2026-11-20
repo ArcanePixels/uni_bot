@@ -1,0 +1,60 @@
+{
+  "name": "konzept-team",
+  "label": "Konzept-Team",
+  "icon": "scroll",
+  "group": "inhalte",
+  "description": "Startet Aufträge beim Konzept-Team (KI-Agenten), zeigt den Plan zur Bestätigung und postet das fertige Ergebnis.",
+  "version": "1.0.0",
+  "ui": {
+    "sections": [
+      {
+        "type": "form",
+        "title": "Wer darf das Konzept-Team nutzen?",
+        "description": "Der Befehl /konzept ist erst nutzbar, wenn du das Plugin hier einschaltest. Die Verbindung zum Konzept-Team (Adresse und Token) stellt der Bot-Betreiber über KONZEPT_TEAM_URL und KONZEPT_TEAM_TOKEN ein.",
+        "fields": [
+          {
+            "key": "enabled",
+            "label": "Aktiv",
+            "type": "boolean",
+            "default": false,
+            "help": "Schaltet /konzept auf diesem Server frei."
+          },
+          {
+            "key": "role_id",
+            "label": "Erlaubte Rolle",
+            "type": "role",
+            "help": "Wer diese Rolle hat, darf Aufträge starten. Administratoren dürfen immer. Ohne Rolle dürfen nur Administratoren."
+          },
+          {
+            "key": "cooldown_min",
+            "label": "Sperrzeit in Minuten",
+            "type": "number",
+            "min": 0,
+            "max": 1440,
+            "default": 10,
+            "help": "So lange muss jemand zwischen zwei Aufträgen warten (Administratoren sind ausgenommen). Jeder Lauf belegt das Team und verbraucht Rechenzeit."
+          }
+        ]
+      },
+      {
+        "type": "form",
+        "title": "Fertig-Meldungen",
+        "description": "Der Bot meldet hier, wenn ein Konzept fertig ist, auch bei Läufen, die jemand im Browser gestartet hat. Läufe, die per /konzept gestartet wurden, melden sich im Kanal, in dem sie gestartet wurden.",
+        "fields": [
+          {
+            "key": "notify_channel_id",
+            "label": "Kanal für Meldungen",
+            "type": "channel",
+            "requiresPermissions": [
+              "VIEW_CHANNEL",
+              "SEND_MESSAGES",
+              "EMBED_LINKS",
+              "ATTACH_FILES"
+            ],
+            "help": "Leer lassen für keine Meldungen."
+          }
+        ]
+      }
+    ]
+  }
+}

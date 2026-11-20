@@ -263,6 +263,34 @@ setup(ctx) {
 Brauchst du ein weiteres Discord-Event, trägst du in `bot/src/index.js` eine
 Zeile nach — das geht nur im Bot-Code, nicht aus einem Plugin heraus.
 
+### Eigene Slash-Befehle
+
+Ein Plugin darf einen eigenen Slash-Befehl mitbringen. Dafür trägt `setup` die Befehlsbeschreibung
+(JSON im Format der Discord-API) in `ctx.extraCommands` ein. Der Kern meldet sie zusammen mit seinen
+eigenen Befehlen bei Discord an, sobald der Bot verbunden ist. Ein Name, den es schon gibt, wird
+übersprungen und im Log gemeldet.
+
+```js
+setup(ctx) {
+  ctx.extraCommands.push({
+    name: 'hallo',
+    description: 'Sagt Hallo',
+    type: 1, // Chat-Eingabe
+  });
+  return {
+    async interactionCreate(interaction) {
+      if (!interaction.isChatInputCommand() || interaction.commandName !== 'hallo') return;
+      await interaction.reply('Hallo!');
+    },
+  };
+}
+```
+
+Die Rechteprüfung gehört in deinen Handler: Discords Angabe `default_member_permissions` ist nur eine
+Voreinstellung, die Server-Owner ändern können. Ein ausführliches Beispiel mit Unterbefehlen,
+Knöpfen, Dialog und Autovervollständigung ist [konzept-team-plugin.md](konzept-team-plugin.md).
+Wichtig: Die Kern-Erweiterung steckt im Bot-Image, ältere Images kennen `ctx.extraCommands` nicht.
+
 ### Aufräumen
 
 Braucht dein Plugin einen Timer oder eine offene Verbindung, gib eine

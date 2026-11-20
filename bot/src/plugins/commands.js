@@ -137,7 +137,7 @@ function formatDate(ts) {
 export default {
   name: 'commands',
 
-  setup({ db, client, settings, infractions, audit }) {
+  setup({ db, client, settings, infractions, audit, extraCommands = [] }) {
     const RULE_LABEL = { wortfilter: 'Wortfilter', spam: 'Spam', link: 'Link', manuell: 'von Hand' };
     const ACTION_LABEL = { warn: 'Verwarnung', timeout: 'Timeout', kick: 'Kick', ban: 'Ban' };
 
@@ -332,9 +332,24 @@ export default {
               'Das Dashboard zeigt dadurch etwas Falsches an.',
           );
         }
+        // Plugins koennen eigene Befehle mitbringen (ctx.extraCommands). Ein Befehl, den es
+        // im Kern schon gibt oder den ein anderes Plugin zuerst angemeldet hat, wird uebersprungen.
+        const vergeben = new Set(COMMANDS.map((c) => c.name));
+        const eigene = [];
+        for (const cmd of extraCommands) {
+          if (vergeben.has(cmd?.name)) {
+            log.warn(`Der Plugin-Befehl /${cmd?.name} ist schon vergeben und wird uebersprungen`);
+            continue;
+          }
+          vergeben.add(cmd.name);
+          eigene.push(cmd);
+        }
         try {
-          await client.application.commands.set(COMMANDS);
-          log.info(`${COMMANDS.length} Slash-Commands angemeldet`);
+          await client.application.commands.set([...COMMANDS, ...eigene]);
+          log.info(
+            `${COMMANDS.length} Slash-Commands angemeldet` +
+              (eigene.length ? ` (+${eigene.length} von Plugins: ${eigene.map((c) => '/' + c.name).join(', ')})` : ''),
+          );
         } catch (err) {
           log.error('Slash-Commands konnten nicht angemeldet werden', err);
         }

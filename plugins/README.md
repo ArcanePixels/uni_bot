@@ -32,6 +32,9 @@ Ein `_` vor dem Ordnernamen schaltet ein Plugin vorübergehend ab.
 - **`twitch/`** — meldet im Discord, wenn ein Twitch-Kanal live geht. Zeigt,
   wie ein Plugin einen äußeren Dienst anbindet und einen öffentlichen
   Webhook-Endpunkt bekommt. Siehe [docs/twitch-plugin.md](../docs/twitch-plugin.md).
+- **`konzept-team/`** — startet Aufträge beim Konzept-Team (KI-Agenten) per `/konzept`, zeigt den
+  Plan mit Knöpfen zur Bestätigung und postet das fertige Ergebnis. Zeigt, wie ein Plugin einen
+  eigenen Slash-Befehl mitbringt. Siehe [docs/konzept-team-plugin.md](../docs/konzept-team-plugin.md).
 - **`beispiel-geburtstag.js.txt`** — ein reines Bot-Plugin im älteren
   Einzeldatei-Format. Zum Ausprobieren die Endung `.txt` entfernen.
 

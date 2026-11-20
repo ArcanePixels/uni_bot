@@ -30,6 +30,7 @@ plugins/*
 !plugins/*.js.txt
 !plugins/regeln/
 !plugins/twitch/
+!plugins/konzept-team/
 
 # Betriebssystem
 .DS_Store

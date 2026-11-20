@@ -56,7 +56,10 @@ const client = new Client({
   partials: [Partials.GuildMember, Partials.Message, Partials.Reaction, Partials.User],
 });
 
-const host = new PluginHost({ client, db, settings, infractions, audit });
+// Plugins tragen hier eigene Slash-Befehle ein (ctx.extraCommands); angemeldet werden sie
+// zusammen mit den Kernbefehlen in plugins/commands.js, sobald der Bot verbunden ist.
+const extraCommands = [];
+const host = new PluginHost({ client, db, settings, infractions, audit, extraCommands });
 
 // Audit-Log und Verstoesse wuchsen bisher unbegrenzt weiter. Ueber
 // AUDIT_KEEP_DAYS und INFRACTION_KEEP_DAYS einstellbar, 0 schaltet ab.

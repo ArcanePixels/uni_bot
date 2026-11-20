@@ -39,6 +39,9 @@ services:
       # https://bot.deine-domain.de/twitch/webhook - Twitch nimmt nur https.
       TWITCH_WEBHOOK_URL: ${TWITCH_WEBHOOK_URL:-}
       TWITCH_WEBHOOK_SECRET: ${TWITCH_WEBHOOK_SECRET:-}
+      # Konzept-Team (optional, Plugin konzept-team). Ohne die Werte bleibt /konzept still.
+      KONZEPT_TEAM_URL: ${KONZEPT_TEAM_URL:-}
+      KONZEPT_TEAM_TOKEN: ${KONZEPT_TEAM_TOKEN:-}
     volumes:
       - botdata:/data
       # Eigene Plugins: Datei nach ./plugins legen und den Bot neu starten.
