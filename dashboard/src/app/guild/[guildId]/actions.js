@@ -42,19 +42,75 @@ export async function createScheduledPost(guildId, formData) {
     if (!content) throw new ApiError('Der Text darf nicht leer sein.', 400);
     if (!channelId) throw new ApiError('Bitte einen Kanal wählen.', 400);
 
+    // Die Zeitzone kommt aus dem Browser und wird am Post gespeichert. Nur so
+    // bedeutet "taeglich um 9:00" fuer jemanden in Tokio auch 9 Uhr in Tokio -
+    // ein fester Wert waere fuer alle ausser Deutschland falsch.
+    const timezone = String(formData.get('timezone') ?? '') || null;
+
     if (mode === 'cron') {
       const cron = String(formData.get('cron') ?? '').trim();
       if (!cron) throw new ApiError('Bitte einen Zeitplan angeben.', 400);
-      return api.createScheduled(guildId, { channelId, content, cron });
+      return api.createScheduled(guildId, { channelId, content, cron, timezone });
     }
 
-    const local = String(formData.get('runAt') ?? '');
-    if (!local) throw new ApiError('Bitte einen Zeitpunkt wählen.', 400);
-    const ts = Math.floor(new Date(local).getTime() / 1000);
-    if (!Number.isFinite(ts)) throw new ApiError('Der Zeitpunkt ist ungültig.', 400);
-    if (ts * 1000 < Date.now()) throw new ApiError('Der Zeitpunkt liegt in der Vergangenheit.', 400);
-    return api.createScheduled(guildId, { channelId, content, runAt: ts });
+    const ts = leseZeitpunkt(formData);
+    return api.createScheduled(guildId, { channelId, content, runAt: ts, timezone });
   });
+}
+
+/**
+ * Aendert einen geplanten Post. Vorher ging nur Loeschen und Neuanlegen -
+ * bei einem Tippfehler im Text war das unnoetig umstaendlich.
+ */
+export async function updateScheduledPost(guildId, id, formData) {
+  return guarded(guildId, () => {
+    const mode = formData.get('mode');
+    const content = String(formData.get('content') ?? '').trim();
+    const channelId = String(formData.get('channelId') ?? '');
+    if (!content) throw new ApiError('Der Text darf nicht leer sein.', 400);
+    if (!channelId) throw new ApiError('Bitte einen Kanal wählen.', 400);
+
+    const timezone = String(formData.get('timezone') ?? '') || null;
+
+    if (mode === 'cron') {
+      const cron = String(formData.get('cron') ?? '').trim();
+      if (!cron) throw new ApiError('Bitte einen Zeitplan angeben.', 400);
+      return api.updateScheduled(guildId, id, { channelId, content, cron, timezone });
+    }
+
+    const ts = leseZeitpunkt(formData);
+    return api.updateScheduled(guildId, id, { channelId, content, runAt: ts, timezone });
+  });
+}
+
+/**
+ * Liest den gewaehlten Zeitpunkt als Unix-Sekunden.
+ *
+ * Gerechnet hat den Wert der Browser (Feld `runAtTs`), und zwar mit Absicht:
+ * `datetime-local` liefert "2026-12-27T10:35" ohne Zeitzone. Wertet man das
+ * hier aus, gilt die Zeitzone des Servers - der Container laeuft auf UTC,
+ * aus 10:35 wurde dadurch 11:35. Server-Actions laufen eben NICHT im Browser,
+ * auch wenn sie in einer Datei neben den Komponenten stehen.
+ *
+ * `runAt` kommt nur noch als Rueckfalloption zum Tragen (Formular ohne
+ * JavaScript). Dann stimmt die Zeitzone zwar wieder nicht, aber der Post
+ * landet immerhin am richtigen Tag statt gar nicht.
+ */
+function leseZeitpunkt(formData) {
+  const roh = String(formData.get('runAtTs') ?? '').trim();
+  if (roh) {
+    const ts = Number(roh);
+    if (!Number.isFinite(ts) || ts <= 0) throw new ApiError('Der Zeitpunkt ist ungültig.', 400);
+    if (ts * 1000 < Date.now()) throw new ApiError('Der Zeitpunkt liegt in der Vergangenheit.', 400);
+    return Math.floor(ts);
+  }
+
+  const local = String(formData.get('runAt') ?? '');
+  if (!local) throw new ApiError('Bitte einen Zeitpunkt wählen.', 400);
+  const ts = Math.floor(new Date(local).getTime() / 1000);
+  if (!Number.isFinite(ts)) throw new ApiError('Der Zeitpunkt ist ungültig.', 400);
+  if (ts * 1000 < Date.now()) throw new ApiError('Der Zeitpunkt liegt in der Vergangenheit.', 400);
+  return ts;
 }
 
 export async function deleteScheduledPost(guildId, id) {

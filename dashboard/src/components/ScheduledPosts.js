@@ -1,7 +1,14 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Clock, Plus, Check, Alert, Hash } from './Icons.js';
+import { Clock, Plus, Check, Alert } from './Icons.js';
+import {
+  eigeneZeitzone,
+  tsFuerEingabe,
+  eingabeZuTs,
+  uhrzeitIn,
+  zeitzonenAuswahl,
+} from '@/lib/zeit.js';
 
 // Gaengige Zeitpläne, damit niemand Cron-Syntax lernen muss.
 const PRESETS = [
@@ -26,23 +33,79 @@ function formatTs(ts) {
   });
 }
 
-export function ScheduledPosts({ guildId, posts, channels, createAction, deleteAction }) {
+export function ScheduledPosts({
+  guildId,
+  posts,
+  channels,
+  createAction,
+  updateAction,
+  deleteAction,
+}) {
+  // null = Formular legt neu an, sonst der Post, der bearbeitet wird.
+  const [bearbeitet, setBearbeitet] = useState(null);
   const [mode, setMode] = useState('cron');
   const [preset, setPreset] = useState(PRESETS[0].value);
+  const [zone, setZone] = useState(eigeneZeitzone());
   const [status, setStatus] = useState(null);
   const [pending, startTransition] = useTransition();
 
+  const zonen = zeitzonenAuswahl(eigeneZeitzone());
+
+  // Erzwingt ein frisches Formular beim Wechsel zwischen Eintraegen - sonst
+  // blieben die alten Eingaben stehen, weil React dasselbe <form> weiternutzt.
+  const formKey = bearbeitet ? `edit-${bearbeitet.id}` : 'neu';
+
+  function starteBearbeiten(p) {
+    setStatus(null);
+    setBearbeitet(p);
+    setMode(p.cron ? 'cron' : 'once');
+    if (p.cron) setPreset(PRESETS.some((x) => x.value === p.cron) ? p.cron : '__custom');
+    // Die am Post gespeicherte Zone gewinnt: sonst wuerde das blosse Oeffnen
+    // des Formulars die Zeiten stillschweigend auf die eigene Zone umbiegen.
+    setZone(p.timezone || eigeneZeitzone());
+    // Damit das Formular im Blick ist, wenn die Liste weit unten steht.
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function abbrechen() {
+    setBearbeitet(null);
+    setMode('cron');
+    setPreset(PRESETS[0].value);
+    setZone(eigeneZeitzone());
+    setStatus(null);
+  }
+
   function submit(formData) {
     setStatus(null);
+    // Die Uhrzeit MUSS hier im Browser umgerechnet werden, nicht in der
+    // Server-Action: `datetime-local` liefert "2026-12-27T10:35" ohne
+    // Zeitzone, und `new Date(...)` deutet das in der Zeitzone des
+    // auswertenden Rechners. Der Container laeuft auf UTC - aus 10:35
+    // wurde so 11:35 (im Sommer zwei Stunden).
+    const lokal = String(formData.get('runAt') ?? '');
+    if (lokal) formData.set('runAtTs', String(eingabeZuTs(lokal, zone)));
+    // Die gewaehlte Zone gilt fuer beide Sorten: beim Zeitpunkt fuer die
+    // Umrechnung oben, beim Zeitplan fuer die spaetere Auswertung im Bot.
+    formData.set('timezone', zone);
+
+    const ziel = bearbeitet;
     startTransition(async () => {
-      const res = await createAction(guildId, formData);
+      const res = ziel
+        ? await updateAction(guildId, ziel.id, formData)
+        : await createAction(guildId, formData);
       setStatus(res);
+      if (res?.ok && ziel) abbrechen();
     });
   }
 
   function remove(id) {
     setStatus(null);
-    startTransition(async () => setStatus(await deleteAction(guildId, id)));
+    startTransition(async () => {
+      const res = await deleteAction(guildId, id);
+      setStatus(res);
+      // Den gerade geloeschten Post nicht weiter im Formular halten.
+      if (res?.ok && bearbeitet?.id === id) abbrechen();
+    });
   }
 
   const channelName = (id) => channels.find((c) => c.id === id)?.name ?? `Unbekannt (${id})`;
@@ -66,14 +129,22 @@ export function ScheduledPosts({ guildId, posts, channels, createAction, deleteA
         <div className="card-head">
           <span className="icon"><Plus width={17} height={17} /></span>
           <div>
-            <h2>Neuen Post planen</h2>
-            <p className="desc">Einmalig zu einem Zeitpunkt oder wiederkehrend.</p>
+            <h2>{bearbeitet ? 'Post bearbeiten' : 'Neuen Post planen'}</h2>
+            <p className="desc">
+              {bearbeitet
+                ? `Eintrag ${bearbeitet.id} ändern.`
+                : 'Einmalig zu einem Zeitpunkt oder wiederkehrend.'}
+            </p>
           </div>
         </div>
-        <form action={submit}>
+        <form action={submit} key={formKey}>
           <div className="field">
             <label>Kanal</label>
-            <select name="channelId" required defaultValue="">
+            <select
+              name="channelId"
+              required
+              defaultValue={bearbeitet ? bearbeitet.channel_id : ''}
+            >
               <option value="" disabled>
                 Bitte wählen…
               </option>
@@ -87,7 +158,12 @@ export function ScheduledPosts({ guildId, posts, channels, createAction, deleteA
 
           <div className="field">
             <label>Text</label>
-            <textarea name="content" required placeholder="Was soll gepostet werden?" />
+            <textarea
+              name="content"
+              required
+              placeholder="Was soll gepostet werden?"
+              defaultValue={bearbeitet?.content ?? ''}
+            />
           </div>
 
           <div className="field">
@@ -131,24 +207,51 @@ export function ScheduledPosts({ guildId, posts, channels, createAction, deleteA
                     name="cron"
                     placeholder="0 9 * * *"
                     style={{ marginTop: 8 }}
+                    defaultValue={bearbeitet?.cron ?? ''}
                     required
                   />
                 ) : (
                   <input type="hidden" name="cron" value={preset} />
                 )}
-                <div className="help">
-                  Zeiten richten sich nach der Zeitzone des Servers.
-                </div>
               </>
             ) : (
-              <input type="datetime-local" name="runAt" required />
+              <input
+                type="datetime-local"
+                name="runAt"
+                required
+                defaultValue={tsFuerEingabe(bearbeitet?.run_at, zone)}
+              />
             )}
           </div>
 
-          <button type="submit" disabled={pending}>
-            <Plus width={14} height={14} />
-            {pending ? 'Speichere…' : 'Post anlegen'}
-          </button>
+          <div className="field">
+            <label>Zeitzone</label>
+            <select value={zone} onChange={(e) => setZone(e.target.value)}>
+              {zonen.map((z) => (
+                <option key={z} value={z}>
+                  {z === eigeneZeitzone() ? `${z} (deine)` : z}
+                  {uhrzeitIn(z) ? ` – gerade ${uhrzeitIn(z)}` : ''}
+                </option>
+              ))}
+            </select>
+            <div className="help">
+              Die angegebene Uhrzeit gilt in dieser Zeitzone – unabhängig davon, wo der
+              Server steht. Normalerweise passt deine eigene; umstellen lohnt sich, wenn
+              die Community in einer anderen Zeitzone lebt.
+            </div>
+          </div>
+
+          <div className="row">
+            <button type="submit" disabled={pending}>
+              {bearbeitet ? <Check width={14} height={14} /> : <Plus width={14} height={14} />}
+              {pending ? 'Speichere…' : bearbeitet ? 'Änderungen speichern' : 'Post anlegen'}
+            </button>
+            {bearbeitet && (
+              <button type="button" className="ghost" onClick={abbrechen} disabled={pending}>
+                Abbrechen
+              </button>
+            )}
+          </div>
         </form>
       </div>
 
@@ -178,7 +281,7 @@ export function ScheduledPosts({ guildId, posts, channels, createAction, deleteA
             </thead>
             <tbody>
               {posts.map((p) => (
-                <tr key={p.id}>
+                <tr key={p.id} className={bearbeitet?.id === p.id ? 'aktiv' : undefined}>
                   <td className="nowrap">#{channelName(p.channel_id)}</td>
                   <td style={{ maxWidth: 260 }}>
                     {p.content.length > 70 ? `${p.content.slice(0, 70)}…` : p.content}
@@ -189,16 +292,27 @@ export function ScheduledPosts({ guildId, posts, channels, createAction, deleteA
                     ) : (
                       <span className="badge">einmalig · {formatTs(p.run_at)}</span>
                     )}
+                    {p.timezone && <span className="dim"> · {p.timezone}</span>}
+                    {!p.enabled && <span className="badge"> erledigt</span>}
                   </td>
                   <td className="dim nowrap">{formatTs(p.last_run_at)}</td>
-                  <td>
-                    <button
-                      className="danger small"
-                      onClick={() => remove(p.id)}
-                      disabled={pending}
-                    >
-                      Löschen
-                    </button>
+                  <td className="nowrap">
+                    <span style={{ display: 'inline-flex', gap: 8 }}>
+                      <button
+                        className="ghost small"
+                        onClick={() => starteBearbeiten(p)}
+                        disabled={pending}
+                      >
+                        Bearbeiten
+                      </button>
+                      <button
+                        className="danger small"
+                        onClick={() => remove(p.id)}
+                        disabled={pending}
+                      >
+                        Löschen
+                      </button>
+                    </span>
                   </td>
                 </tr>
               ))}

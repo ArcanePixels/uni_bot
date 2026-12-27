@@ -576,6 +576,12 @@ tbody tr:last-child td {
 tbody tr:hover {
   background: var(--bg-elevated);
 }
+/* Die Zeile, die gerade oben im Formular bearbeitet wird. */
+tbody tr.aktiv,
+tbody tr.aktiv:hover {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
 td.nowrap {
   white-space: nowrap;
 }

@@ -2,7 +2,7 @@
 // Liegt bewusst nur an EINER Stelle - die Duplikation aus der Vorversion
 // hatte zur Folge, dass Schemaaenderungen in zwei Dateien gepflegt werden mussten.
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS guild_settings (
@@ -32,6 +32,7 @@ const STATEMENTS = [
      content      TEXT    NOT NULL,
      cron         TEXT,
      run_at       INTEGER,
+     timezone     TEXT,
      last_run_at  INTEGER,
      enabled      INTEGER NOT NULL DEFAULT 1,
      created_at   INTEGER NOT NULL
@@ -198,6 +199,30 @@ const STATEMENTS = [
 ];
 
 /**
+ * Spalten, die zu einer bereits bestehenden Tabelle dazugekommen sind.
+ *
+ * `CREATE TABLE IF NOT EXISTS` greift bei vorhandenen Tabellen nicht, neue
+ * Spalten muessen also nachgezogen werden. Ausschliesslich ADD COLUMN ohne
+ * NOT NULL: bestehende Zeilen bekommen NULL und bleiben sonst unberuehrt.
+ * Nichts hier darf Daten aendern oder loeschen - ein Update darf niemals
+ * Einstellungen von Nutzern ueberschreiben.
+ */
+const ZUSATZSPALTEN = [
+  // Zeitzone, in der ein wiederkehrender Post gemeint ist. NULL bei Eintraegen
+  // aus der Zeit davor; der Scheduler nimmt dann die Standard-Zeitzone.
+  { tabelle: 'scheduled_posts', spalte: 'timezone', typ: 'TEXT' },
+];
+
+function ergaenzeSpalten(db) {
+  for (const { tabelle, spalte, typ } of ZUSATZSPALTEN) {
+    const vorhanden = db
+      .prepare(`SELECT 1 FROM pragma_table_info(?) WHERE name = ?`)
+      .get(tabelle, spalte);
+    if (!vorhanden) db.exec(`ALTER TABLE ${tabelle} ADD COLUMN ${spalte} ${typ}`);
+  }
+}
+
+/**
  * Legt das Schema an, falls noch nicht vorhanden. Idempotent - Bot und API
  * rufen das beide beim Start auf, egal wer zuerst hochkommt.
  */
@@ -206,6 +231,7 @@ export function ensureSchema(db) {
   db.pragma('foreign_keys = ON');
   const migrate = db.transaction(() => {
     for (const sql of STATEMENTS) db.exec(sql);
+    ergaenzeSpalten(db);
     db.prepare(
       `INSERT INTO schema_meta (key, value) VALUES ('version', ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,

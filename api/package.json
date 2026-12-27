@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@allrounder/shared": "*",
-    "better-sqlite3": "^11.7.0",
+    "better-sqlite3": "^13.2.0",
     "croner": "^9.0.0",
     "express": "^5.2.1"
   }

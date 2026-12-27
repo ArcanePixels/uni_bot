@@ -1,7 +1,11 @@
 import { api, ApiError } from '@/lib/api.js';
 import { Alert } from '@/components/Icons.js';
 import { ScheduledPosts } from '@/components/ScheduledPosts.js';
-import { createScheduledPost, deleteScheduledPost } from '../actions.js';
+import {
+  createScheduledPost,
+  updateScheduledPost,
+  deleteScheduledPost,
+} from '../actions.js';
 
 export default async function PostsPage({ params }) {
   const { guildId } = await params;
@@ -18,6 +22,7 @@ export default async function PostsPage({ params }) {
         posts={posts}
         channels={meta.channels}
         createAction={createScheduledPost}
+        updateAction={updateScheduledPost}
         deleteAction={deleteScheduledPost}
       />
       </>

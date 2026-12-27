@@ -73,6 +73,11 @@ export const api = {
   getScheduled: (guildId) => request(g(guildId, '/scheduled')),
   createScheduled: (guildId, post) =>
     request(g(guildId, '/scheduled'), { method: 'POST', body: JSON.stringify(post) }),
+  updateScheduled: (guildId, id, aenderung) =>
+    request(g(guildId, `/scheduled/${id}`), {
+      method: 'PATCH',
+      body: JSON.stringify(aenderung),
+    }),
   deleteScheduled: (guildId, id) => request(g(guildId, `/scheduled/${id}`), { method: 'DELETE' }),
 
   getYoutube: (guildId) => request(g(guildId, '/youtube')),

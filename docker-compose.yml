@@ -23,6 +23,9 @@ services:
       DATABASE_PATH: /data/bot.sqlite
       LOG_LEVEL: ${LOG_LEVEL:-info}
       YOUTUBE_INTERVAL_MS: ${YOUTUBE_INTERVAL_MS:-600000}
+      # Zeitzone fuer wiederkehrende Posts. Der Container laeuft auf UTC -
+      # ohne diese Angabe postet "Taeglich um 9:00" um 10:00 deutscher Zeit.
+      ZEITZONE: ${ZEITZONE:-Europe/Berlin}
       # Innerhalb von /app, damit Node die Pakete des Bots findet - Node sucht
       # node_modules nur oberhalb des Modulpfads. Aus einem Ordner ausserhalb
       # koennte ein Plugin discord.js nicht importieren.

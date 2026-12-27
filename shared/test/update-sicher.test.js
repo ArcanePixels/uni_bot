@@ -193,3 +193,53 @@ test('Jede Tabelle wird mit IF NOT EXISTS angelegt', () => {
   const sicher = (text.match(/CREATE TABLE IF NOT EXISTS/gi) ?? []).length;
   assert.equal(sicher, alle, `${alle - sicher} Tabelle(n) ohne IF NOT EXISTS`);
 });
+
+// --- Nachtraeglich ergaenzte Spalten ---------------------------------------
+
+test('Eine neue Spalte kommt dazu, ohne bestehende Daten anzufassen', () => {
+  // Der Fall, der im Betrieb wirklich eintritt: Die Datenbank laeuft seit
+  // Wochen mit dem alten Schema, dann kommt ein Update mit einer neuen Spalte.
+  // Geprueft wird am echten alten Schema, nicht am aktuellen - sonst waere
+  // der Test wertlos, weil die Spalte schon da waere.
+  const db = new Database(':memory:');
+  db.exec(`CREATE TABLE scheduled_posts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL,
+     channel_id TEXT NOT NULL, content TEXT NOT NULL, cron TEXT, run_at INTEGER,
+     last_run_at INTEGER, enabled INTEGER NOT NULL DEFAULT 1,
+     created_at INTEGER NOT NULL)`);
+  db.prepare(
+    `INSERT INTO scheduled_posts
+       (guild_id, channel_id, content, cron, last_run_at, created_at)
+     VALUES ('g1', 'c1', 'Taeglicher Gruss', '0 9 * * *', 1766000000, 1765000000)`,
+  ).run();
+
+  const vorher = db.prepare('SELECT * FROM scheduled_posts').get();
+  ensureSchema(db);
+  ensureSchema(db); // zweimal: muss idempotent bleiben
+  const nachher = db.prepare('SELECT * FROM scheduled_posts').get();
+
+  for (const feld of Object.keys(vorher)) {
+    assert.equal(nachher[feld], vorher[feld], `${feld} wurde veraendert`);
+  }
+  assert.equal(nachher.timezone, null, 'neue Spalte ist leer, nicht kaputt');
+  db.close();
+});
+
+test('Die Ergänzung von Spalten fügt nur hinzu', () => {
+  // ADD COLUMN ist die einzige Aenderung an einer bestehenden Tabelle, die
+  // garantiert nichts loescht. Alles andere (DROP, RENAME, Neuanlegen und
+  // Kopieren) waere ein Risiko fuer Daten im Betrieb.
+  const quelle = new URL('../src/schema.js', import.meta.url);
+  const text = readFileSync(quelle, 'utf8').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
+
+  for (const stelle of text.match(/ALTER TABLE[^`'"]*/gi) ?? []) {
+    assert.match(stelle, /ADD COLUMN/i, `ALTER TABLE ohne ADD COLUMN: ${stelle}`);
+  }
+  assert.ok(!/\bDROP\s+COLUMN\b/i.test(text), 'DROP COLUMN im Schema gefunden');
+  assert.ok(!/\bRENAME\s+(TO|COLUMN)\b/i.test(text), 'RENAME im Schema gefunden');
+  // NOT NULL ohne Standardwert liesse ADD COLUMN an bestehenden Zeilen scheitern.
+  assert.ok(
+    !/ADD COLUMN[^;]*NOT NULL(?![^;]*DEFAULT)/i.test(text),
+    'ADD COLUMN mit NOT NULL ohne DEFAULT',
+  );
+});
