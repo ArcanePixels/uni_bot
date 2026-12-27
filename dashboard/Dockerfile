@@ -12,7 +12,9 @@ COPY bot/package.json ./bot/
 COPY api/package.json ./api/
 COPY dashboard/ ./dashboard/
 
-RUN npm ci --workspace @allrounder/dashboard --include-workspace-root
+# --ignore-scripts: siehe api/Dockerfile. sharp (Bildverarbeitung von Next.js)
+# liegt als fertiges Paket je Plattform bei und braucht ebenfalls kein Skript.
+RUN npm ci --ignore-scripts --workspace @allrounder/dashboard --include-workspace-root
 
 # Der Build braucht die Variablen nur formal - die echten Werte kommen zur
 # Laufzeit aus der .env, nicht ins Image.
